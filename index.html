@@ -915,14 +915,14 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
     const locale = String(value || '').replace(/_/g, '-');
     const exact = languages.find(x => x.toLowerCase() === locale.toLowerCase());
     if (exact) return exact;
-    if (/^zh-(hant|tw|hk|mo)(-|$)/i.test(locale)) return 'zh-Hant';
-    if (/^zh(-|$)/i.test(locale)) return 'zh-Hans';
+    if (/^zh(-|$)/i.test(locale)) {const fields = locale.toLowerCase().split('-'); const extension = fields.findIndex((field, i) => i > 0 && /^[a-z0-9]$/.test(field)); const parts = extension < 0 ? fields : fields.slice(0, extension); if(parts.includes('hans'))return 'zh-Hans'; if(parts.includes('hant'))return 'zh-Hant'; return parts.some(field=>['tw','hk','mo'].includes(field))?'zh-Hant':'zh-Hans';}
     if (/^pt(-|$)/i.test(locale)) return 'pt-BR';
     return languages.find(x => x === locale.split('-')[0].toLowerCase()) || null;
   }
   let language = null;
   try { const saved = localStorage.getItem('johba_language'); if (languages.includes(saved)) language = saved; } catch (_) {}
-  if (!language) language = (navigator.languages || [navigator.language]).map(resolveLocale).find(Boolean) || 'en';
+  const preferences = [...(Array.isArray(navigator.languages) ? navigator.languages : []), navigator.language].filter(value => typeof value === 'string' && value.trim());
+  if (!language) language = preferences.map(value=>resolveLocale(value.trim())).find(Boolean) || 'en';
   function t(key, values = {}) {
     const template = dictionaries[language]?.[key] ?? dictionaries.en[key] ?? key;
     return template.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match);
