@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {inspectShareTarget} from './helpers/share-visibility.mjs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const origin='https://johba.test', publicURL='https://chameleonjp.codeberg.page/johba/';
+const origin='https://johba.test', publicURL='https://chameleonjp-lab.github.io/johba/';
 const langs=['ja','en','es','pt-BR','zh-Hans','fr','de','ko','ru','it','zh-Hant','id','tr','vi','th'];
 const instrument=`\nwindow.shareVisible={finish(){const rng=makeRng(17);const cond=createRaceConditions(rng,{distance:1200});const field=generateField(rng,cond);const state=createRaceState(field,cond,rng,-1);for(let i=0;i<24000&&state.finishedCount<field.length;i++)stepRace(state,1/60,null);state.playerIndex=0;showFinishScreen(state);return {rank:state.results.find(r=>r.index===0)?.rank??state.finishedCount,score:activeRankingPlay?.score,distance:state.cond.distance}},homeText(){return t('share.home',{url:GAME_PUBLIC_URL})}};\n`;
 async function setup(browser,lang,viewport){

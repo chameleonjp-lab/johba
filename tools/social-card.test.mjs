@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {loadI18n} from './test-i18n-helper.mjs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const url='https://chameleonjp.codeberg.page/johba/';
+const url='https://chameleonjp-lab.github.io/johba/';
 const tags='#ジョーバ #ゲーム制作';
 // X weights URL entities as 23; Latin/general punctuation ranges as one, other codepoints as two.
 function weight(value){return [...value.replace(/https?:\/\/[^\s]+/gu,'a'.repeat(23))].reduce((sum,char)=>{const n=char.codePointAt(0);return sum+((n<=0x10ff||(n>=0x2000&&n<=0x200d)||(n>=0x2010&&n<=0x201f)||(n>=0x2032&&n<=0x2037))?1:2)},0);}
@@ -23,7 +23,9 @@ test('15 languages retain official URL, truthful values, and exactly two final t
  }
 });
 test('fixed actual-game PNG is wired as large OG and Twitter image with correct dimensions',()=>{
- for(const selector of ['property="og:image"','name="twitter:image"'])assert.ok(new RegExp('<meta '+selector+' content="https://chameleonjp\\.codeberg\\.page/johba/assets/social-card\\.png"').test(html),selector);
+ assert.ok(html.includes('<link rel="canonical" href="'+url+'">'));
+ assert.ok(html.includes('<meta property="og:url" content="'+url+'">'));
+ for(const selector of ['property="og:image"','name="twitter:image"'])assert.ok(new RegExp('<meta '+selector+' content="https://chameleonjp-lab\\.github\\.io/johba/assets/social-card\\.png"').test(html),selector);
  assert.ok(/<meta name="twitter:card" content="summary_large_image"/.test(html));
  assert.ok(/<meta property="og:image:width" content="1200"/.test(html));assert.ok(/<meta property="og:image:height" content="630"/.test(html));
  const p=new URL('../assets/social-card.png',import.meta.url);assert.ok(existsSync(p));const b=readFileSync(p);assert.equal(b.subarray(1,4).toString(),'PNG');assert.equal(b.readUInt32BE(16),1200);assert.equal(b.readUInt32BE(20),630);

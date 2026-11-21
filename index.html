@@ -5,18 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
   <title>ジョーバ</title>
   <meta name="description" content="ジョーバ：馬の特徴と展開を読み、12頭のレースで1着を目指す騎手視点3D競馬ゲーム。">
+  <link rel="canonical" href="https://chameleonjp-lab.github.io/johba/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ジョーバ | JOHBA">
   <meta property="og:description" content="馬の特徴と展開を読み、12頭のレースで1着を目指す騎手視点3D競馬ゲーム。">
-  <meta property="og:url" content="https://chameleonjp.codeberg.page/johba/">
-  <meta property="og:image" content="https://chameleonjp.codeberg.page/johba/assets/social-card.png">
+  <meta property="og:url" content="https://chameleonjp-lab.github.io/johba/">
+  <meta property="og:image" content="https://chameleonjp-lab.github.io/johba/assets/social-card.png">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="ジョーバの実ゲーム画面。競馬場のゲートから走り出す馬たち。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ジョーバ | JOHBA">
   <meta name="twitter:description" content="馬の特徴と展開を読み、12頭のレースで1着を目指す騎手視点3D競馬ゲーム。">
-  <meta name="twitter:image" content="https://chameleonjp.codeberg.page/johba/assets/social-card.png">
+  <meta name="twitter:image" content="https://chameleonjp-lab.github.io/johba/assets/social-card.png">
   <meta name="twitter:image:alt" content="ジョーバの実ゲーム画面。競馬場のゲートから走り出す馬たち。">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1011,7 +1013,7 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
   import * as THREE from 'three';
 
   const t = window.JohbaI18n.t;
-  const GAME_PUBLIC_URL = 'https://chameleonjp.codeberg.page/johba/';
+  const GAME_PUBLIC_URL = 'https://chameleonjp-lab.github.io/johba/';
   const weatherText = value => t(({晴:'weather.sunny',曇:'weather.cloudy',雨:'weather.rain'})[value] || value);
   const goingText = value => t(({良:'going.firm',稍重:'going.good',重:'going.soft',不良:'going.heavy'})[value] || value);
   const displayPace = state => t(({ハイ:'pace.high',ミドル:'pace.middle',スロー:'pace.slow'})[paceLabel(state)] || 'pace.middle');
