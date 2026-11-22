@@ -552,6 +552,7 @@
     }
 
     /* Language and long translated labels share the existing scrollable screens. */
+    .home-language { align-self: flex-start; display: grid; gap: 4px; text-align: start; margin-left: env(safe-area-inset-left, 0px); max-width: calc(100% - env(safe-area-inset-left, 0px)); }
     #languageSelect { max-width: 100%; min-height: 44px; font-size: 16px;
       padding: 8px 12px; background: #fff; color: #111; border: 1px solid #668; border-radius: 8px; }
     #screenTitle { justify-content: flex-start;
@@ -737,9 +738,11 @@
 
   <!-- ---- Title screen ---- -->
   <div id="screenTitle" class="screen-overlay" style="display:flex;">
+    <div class="home-language">
+      <label for="languageSelect" data-i18n="language.label">言語</label><select id="languageSelect" data-i18n-label="language.label" aria-label="Language"></select>
+    </div>
     <h1 data-i18n="game.title">ジョーバ</h1>
     <p class="subtitle" data-i18n="game.subtitle">騎手視点3D競馬ゲーム</p>
-    <label for="languageSelect" data-i18n="language.label">言語</label><select id="languageSelect" data-i18n-label="language.label" aria-label="Language"></select>
     <div id="playerNameWrap">
       <label for="playerName" data-i18n="name.label">騎手名（ランキング用・10文字まで）</label>
       <input id="playerName" type="text" maxlength="10" autocomplete="nickname" placeholder="名前を入力" data-i18n-placeholder="name.placeholder">
@@ -912,14 +915,14 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
     const locale = String(value || '').replace(/_/g, '-');
     const exact = languages.find(x => x.toLowerCase() === locale.toLowerCase());
     if (exact) return exact;
-    if (/^zh-(hant|tw|hk|mo)(-|$)/i.test(locale)) return 'zh-Hant';
-    if (/^zh(-|$)/i.test(locale)) return 'zh-Hans';
+    if (/^zh(-|$)/i.test(locale)) {const fields = locale.toLowerCase().split('-'); const extension = fields.findIndex((field, i) => i > 0 && /^[a-z0-9]$/.test(field)); const parts = extension < 0 ? fields : fields.slice(0, extension); if(parts.includes('hans'))return 'zh-Hans'; if(parts.includes('hant'))return 'zh-Hant'; return parts.some(field=>['tw','hk','mo'].includes(field))?'zh-Hant':'zh-Hans';}
     if (/^pt(-|$)/i.test(locale)) return 'pt-BR';
     return languages.find(x => x === locale.split('-')[0].toLowerCase()) || null;
   }
   let language = null;
   try { const saved = localStorage.getItem('johba_language'); if (languages.includes(saved)) language = saved; } catch (_) {}
-  if (!language) language = (navigator.languages || [navigator.language]).map(resolveLocale).find(Boolean) || 'en';
+  const preferences = [...(Array.isArray(navigator.languages) ? navigator.languages : []), navigator.language].filter(value => typeof value === 'string' && value.trim());
+  if (!language) language = preferences.map(value=>resolveLocale(value.trim())).find(Boolean) || 'en';
   function t(key, values = {}) {
     const template = dictionaries[language]?.[key] ?? dictionaries.en[key] ?? key;
     return template.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/g, (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match);
@@ -937,7 +940,7 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
   const api = window.JohbaI18n;
   const select = document.getElementById('languageSelect');
   const names = ['日本語','English','Español','Português (Brasil)','简体中文','Français','Deutsch','한국어','Русский','Italiano','繁體中文','Bahasa Indonesia','Türkçe','Tiếng Việt','ไทย'];
-  api.languages.forEach((id, index) => { const option = document.createElement('option'); option.value = id; option.textContent = names[index]; select.appendChild(option); });
+  api.languages.forEach((id, index) => { const option = document.createElement('option'); option.value = id; option.lang = id; option.textContent = names[index]; select.appendChild(option); });
   function apply() {
     select.value = api.language;
     document.documentElement.lang = api.language;
