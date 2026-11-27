@@ -4190,7 +4190,11 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
       document.getElementById('controls').style.display = 'block';
       document.getElementById('btnSoundRace').style.display = 'block'; // Q5: HUDと連動
       racePhase = 'running';
-      void import(/* @vite-ignore */ "https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js").then(module => module.recordPlayStart("johba")).catch(() => {});
+      if (globalThis.location?.origin === "https://chameleonjp-lab.github.io") {
+        void import("https://chameleonjp-lab.github.io/chameleonjp_lab/play-start.js")
+          .then(module => module.recordPlayStart("johba"))
+          .catch(() => {});
+      }
       _gateHideTimer = 1.5; // start 1.5s countdown to hide side panels/tops
       showFirstHintIfNeeded(); // Q4
     }, 600);
