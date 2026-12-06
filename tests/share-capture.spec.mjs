@@ -5,7 +5,29 @@ import {createHash} from 'node:crypto';
 const origin = 'https://johba.test';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const threeRoot = new URL('../node_modules/three/build/', import.meta.url);
-const instrument = `\nwindow.shareCapture={get phase(){return racePhase},get state(){const h=raceState?.horses[raceState.playerIndex];const p=h?worldPos(raceState.startS+h.progress,h.laneF):null;const angle=h?headingAngle(raceState.startS+h.progress):0;return {horses:raceState?.horses.length,phase:racePhase,frames:frameCount,elapsed:raceState?.elapsed,cameraDistance:p?Math.hypot(camera.position.x-p[0],camera.position.z-p[2]):null,followError:p?Math.hypot(camera.position.x-(p[0]-Math.sin(angle)*8),camera.position.z-(p[2]-Math.cos(angle)*8)):null}},frame(){renderer.render(scene,camera);return renderer.domElement.toDataURL('image/png')}};\n`;
+const instrument = `\nwindow.shareCapture={get phase(){return racePhase},get state(){const h=raceState?.horses[raceState.playerIndex];const p=h?worldPos(raceState.startS+h.progress,h.laneF):null;const angle=h?headingAngle(raceState.startS+h.progress):0;return {horses:raceState?.horses.length,phase:racePhase,frames:frameCount,elapsed:raceState?.elapsed,cameraDistance:p?Math.hypot(camera.position.x-p[0],camera.position.z-p[2]):null,followError:p?Math.hypot(camera.position.x-(p[0]-Math.sin(angle)*8),camera.position.z-(p[2]-Math.cos(angle)*8)):null}},
+  captureAfterRenderedFrames(){
+    // A shared runner may throttle requestAnimationFrame while another browser is active.
+    // Drive the original loop at 60 Hz within one task, and sample actual rendered frames,
+    // not repeated wall-clock reads of the same frame. Runtime/game sources stay unchanged.
+    const schedule=window.requestAnimationFrame;
+    const samples=[];
+    let settled=0;
+    window.requestAnimationFrame=()=>0;
+    try {
+      for(let i=0;i<40 && racePhase==='running';i++){
+        gameLoop(lastTime+1000/60);
+        const sample=this.state;
+        samples.push(sample);
+        settled=Number.isFinite(sample.followError)&&sample.followError<3?settled+1:0;
+        if(settled===3)return {png:renderer.domElement.toDataURL('image/png'),state:sample,samples,settled};
+      }
+      return {png:null,state:this.state,samples,settled};
+    }finally{
+      window.requestAnimationFrame=schedule;
+      lastTime=performance.now();
+    }
+  }};\n`;
 
 test('anonymous real race renderer capture without external communication', async ({browser}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'One fixed renderer source; visible share regression covers both engines separately.');
@@ -28,9 +50,10 @@ test('anonymous real race renderer capture without external communication', asyn
   for(let i=0;i<3;i++)await page.locator('#check_'+i).click();
   await page.locator('#btnApply').click();await expect(page.locator('#btnGoGate')).toBeVisible({timeout:20000});await page.locator('#btnGoGate').click();
   await expect.poll(()=>page.evaluate(()=>shareCapture.phase),{timeout:15000}).toBe('running');
-  let settled=0;const cameraSamples=[];
-  await expect.poll(async()=>{const state=await page.evaluate(()=>shareCapture.state);cameraSamples.push(state);settled=Number.isFinite(state.followError)&&state.followError<3?settled+1:0;return settled;},{timeout:10000,intervals:[100]}).toBeGreaterThanOrEqual(3);
-  const frame=await page.evaluate(()=>({png:shareCapture.frame(),state:shareCapture.state}));
+  const frame=await page.evaluate(()=>shareCapture.captureAfterRenderedFrames());
+  const cameraSamples=frame.samples;
+  expect(frame.settled,JSON.stringify(cameraSamples)).toBe(3);
+  expect(cameraSamples.slice(-3).map(s=>s.frames)).toEqual([frame.state.frames-2,frame.state.frames-1,frame.state.frames]);
   expect(frame.state.horses).toBe(12);expect(frame.state.phase).toBe('running');
   const bytes=Buffer.from(frame.png.split(',')[1],'base64');expect(bytes.length).toBeGreaterThan(10000);
   mkdirSync('test-results/share-capture',{recursive:true});writeFileSync('test-results/share-capture/johba-real-race.png',bytes);
