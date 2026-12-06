@@ -885,12 +885,17 @@
       <button id="btnRetrySame" class="btn-secondary" data-i18n="result.same">同じ条件でもう一度</button>
       <button id="btnRetry" class="btn-primary" data-i18n="result.new">新しいレースへ</button>
       <button id="btnShare2" class="btn-secondary common-x-share" data-i18n="share.button">Xでシェア</button><a class="common-ranking-link" href="https://chameleonjp-lab.github.io/chameleonjp_lab/ranking.html?game=johba" data-i18n="ranking.button">ランキング</a>
+      <details id="raceImageOptions" hidden><summary></summary><p id="raceImageStatus" role="status"></p><a id="raceImageSave" download="johba-result.png" hidden></a> <button id="raceImagePost" type="button" class="btn-tertiary"></button></details>
       <button id="btnToTitle" class="btn-secondary" data-i18n="result.home">タイトルへ</button>
       <a id="btnToLab" class="btn-tertiary" href="https://chameleonjp-lab.github.io/chameleonjp_lab/" target="_blank" rel="noopener" data-i18n="lab.link">実験場へ</a>
     </div>
   </div>
 
   <style>
+#raceImageOptions {border:1px solid #446;border-radius:12px;width:100%;padding:10px 12px;text-align:left;box-sizing:border-box;}
+#raceImageOptions[hidden],#raceImageSave[hidden] {display:none}
+#raceImageOptions summary,#raceImageSave {min-height:44px;padding:9px;box-sizing:border-box;color:#f9e289;cursor:pointer}
+#raceImageSave {display:inline-flex;align-items:center;}
 button.common-x-share { background:#000 !important; color:#fff !important; border:1px solid #555; white-space:normal; overflow-wrap:anywhere; min-height:44px; padding:12px 16px; line-height:1.4; }
 .common-ranking-link { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:44px; padding:12px 16px; border:1px solid currentColor; border-radius:10px; color:inherit; text-decoration:none; white-space:normal; overflow-wrap:anywhere; line-height:1.4; }
 #commonShareFallback { box-sizing:border-box; width:min(92vw,32rem); max-height:85dvh; overflow:auto; border:1px solid #777; border-radius:12px; padding:20px; background:#fff; color:#111; }
@@ -3636,6 +3641,7 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
 
   // Show/hide screens
   function showScreen(id) {
+    if(id!=='screenResult')raceImage.clear();
     const ids = ['screenTitle', 'screenCond', 'screenEntries', 'screenLottery', 'screenGate', 'screenResult', 'screenCeremony'];
     ids.forEach(sid => {
       const el = document.getElementById(sid);
@@ -4722,16 +4728,118 @@ button.common-x-share { background:#000 !important; color:#fff !important; borde
     document.getElementById('submitStatus').textContent = '';
     document.getElementById('rankingBox').textContent = '';
     showScreen('screenResult');
+    raceImage.prepare(document.getElementById('btnShare2').dataset.shareText);
 
     // Fire-and-forget: submit score and load ranking (per-play receipts guard re-entry)
     if (playerResult) submitAndLoadRanking(score).catch(() => {});
     else loadRanking();
   }
 
-  document.getElementById('btnShare2').addEventListener('click', () => {
-    const text = document.getElementById('btnShare2').dataset.shareText || t("game.title");
-    window.openGameShareX(text);
-  });
+  const raceImage = (() => {
+    const $ = id => document.getElementById(id);
+    const panel = $('raceImageOptions'), save = $('raceImageSave'), status = $('raceImageStatus'), post = $('raceImagePost');
+    const labels = {
+      ja:['画像の保存と投稿','結果画像を保存','画像を準備中','画像を作れませんでした'],en:['Save image and post','Save result image','Preparing image','Could not create image'],
+      de:['Bild speichern und posten','Ergebnisbild speichern','Bild wird erstellt','Bild nicht verfügbar'],es:['Guardar imagen y publicar','Guardar imagen','Preparando la imagen','No se pudo crear la imagen'],
+      fr:['Enregistrer l’image et publier','Enregistrer le résultat','Préparation de l’image','Image indisponible'],id:['Simpan gambar dan kirim','Simpan gambar hasil','Menyiapkan gambar','Gambar tidak tersedia'],
+      it:['Salva immagine e pubblica','Salva immagine','Preparazione dell’immagine','Immagine non disponibile'],ko:['이미지 저장 및 게시','결과 이미지 저장','이미지 준비 중','이미지를 만들지 못했습니다'],
+      'pt-BR':['Salvar imagem e publicar','Salvar imagem','Preparando a imagem','Imagem indisponível'],ru:['Сохранить изображение и опубликовать','Сохранить изображение','Изображение готовится','Изображение недоступно'],
+      th:['บันทึกภาพและโพสต์','บันทึกภาพผลลัพธ์','กำลังเตรียมภาพ','ไม่สามารถสร้างภาพได้'],tr:['Görseli kaydet ve gönder','Sonuç görselini kaydet','Görsel hazırlanıyor','Görsel hazırlanamadı'],
+      vi:['Lưu ảnh và đăng','Lưu ảnh kết quả','Đang chuẩn bị ảnh','Không tạo được ảnh'],'zh-Hans':['保存图片并发帖','保存结果图片','正在准备图片','无法生成图片'],'zh-Hant':['儲存圖片並發文','儲存結果圖片','正在準備圖片','無法產生圖片']
+    };
+    let epoch=0, data=null, prepared=null, busy=false;
+    function clear(){
+      ++epoch;if(prepared)URL.revokeObjectURL(prepared.href);
+      data=null;prepared=null;busy=false;panel.open=false;panel.hidden=true;save.hidden=true;save.removeAttribute('href');
+    }
+    function take(timing){
+      const val = n => n?.textContent?.trim() ?? '';
+      const read = id => val($(id));
+      const memo=[...$('ridingMemoGrid').children].map(n=>[n.firstChild?.textContent?.trim(),val(n.lastChild)]);
+      const order=[...$('finishOrderList').children].map(n=>{
+        const [rank,chip,num,name,gap]=n.children;
+        return {rank:val(rank),frame:val(chip),color:chip.style.background,ink:chip.style.color,num:val(num),name:val(name),gap:val(gap),self:n.classList.contains('player-row')};
+      });
+      return {title:t('game.title'),heading:val(document.querySelector('#screenResult h2')),rank:read('resultRank'),
+        recap:read('resultRecap'),horse:read('resultHorse'),time:read('resultTime'),score:read('resultScore'),
+        award:read('resultTitle'),comment:read('resultComment'),memoTitle:val(document.querySelector('#ridingMemo .memo-header')),memo,order,
+        text:timing,lang:document.documentElement.lang||'ja'};
+    }
+    function paint(d){
+      const c=document.createElement('canvas'), ctx=c.getContext('2d');if(!ctx)throw Error('Canvas unavailable');
+      const W=920,m=86,w=748,center=460,lines=[],blocks=[];let y=72;
+      const font=(size,weight)=>weight+' '+size+'px system-ui,-apple-system,"Noto Sans CJK JP",sans-serif';
+      const words=typeof Intl.Segmenter==='function'?new Intl.Segmenter(d.lang,{granularity:'word'}):null;
+      const chars=typeof Intl.Segmenter==='function'?new Intl.Segmenter(d.lang,{granularity:'grapheme'}):null;
+      function add(text,size,weight,color,x=center,width=700,align='center'){
+        if(!text)return;ctx.font=font(size,weight);
+        const char=s=>chars?[...chars.segment(s)].map(g=>g.segment):Array.from(s);
+        const gs=words?[...words.segment(text)].flatMap(g=>ctx.measureText(g.segment).width>width?char(g.segment):[g.segment]):char(text);
+        let line='';
+        const addLine=()=>{const s=line.trim();if(!s)return;const a=ctx.measureText(s).width;lines.push({s,x:align==='center'?x-a/2:align==='right'?x-a:x,y,size,weight,color});y+=Math.ceil(size*1.34);};
+        for(const g of gs){if(line&&ctx.measureText(line+g).width>width){addLine();line=g.trimStart();}else line+=g;}addLine();
+      }
+      add(d.title,43,900,'#f8f8fc');add(d.heading,29,800,'#dadbe4');y+=12;add(d.recap,25,650,'#b4b8c2');y+=14;
+      const h=y-6;add(d.rank,84,900,'#ffffff');add(d.horse,34,750,'#d4d7e4');add(d.time,26,690,'#e4e7ee');
+      add(d.score,31,850,'#ffe066');add(d.award,30,830,'#ffe9a0');blocks.push({x:m,y:h,w,h:y-h+14,color:'#171b25',stroke:'#424757'});y+=35;
+      add(d.comment,25,560,'#c7cdd9');y+=26;
+      const mt=y-13;add(d.memoTitle,28,820,'#f3f4fa',m+20,w-40,'left');y+=9;
+      for(let i=0;i<d.memo.length;i+=2){const top=y;let end=top;
+        for(let j=0;j<2&&i+j<d.memo.length;j++){
+          const [label,value]=d.memo[i+j],x=m+20+j*354;y=top;
+          add(label,22,650,'#b9bed0',x,185,'left');const a=y;y=top;
+          add(value,22,800,'#fff',x+310,118,'right');end=Math.max(end,a,y);
+        }y=end+12;
+      }
+      blocks.push({x:m,y:mt,w,h:y-mt+6,color:'#171922',stroke:'#434758'});y+=28;
+      for(const r of d.order){
+        const top=y, content=top+12;
+        y=content;add(r.rank,22,750,'#dde0e8',m+12,132,'left');const a=y;
+        y=content+2;add(r.frame,19,850,r.ink||'#fff',m+163,34);const b=y;
+        y=content;add(r.num,22,650,'#b9bed2',m+211,40);
+        y=content;add(r.name,24,800,'#fff',m+250,360,'left');const z=y;
+        y=content;add(r.gap,20,740,'#bac3d2',m+w-15,95,'right');y=Math.max(y,a,b,z,top+54);
+        blocks.push({x:m,y:top,w,h:y-top+8,color:r.self?'#243a55':'#161923'});
+        blocks.push({x:m+143,y:content-2,w:40,h:33,color:r.color||'#737780',radius:6});y+=12;
+      }
+      c.width=W;c.height=y+42;
+      ctx.fillStyle='#0b0d13';ctx.fillRect(0,0,W,c.height);
+      for(const b of blocks){ctx.fillStyle=b.color;ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,b.radius||16);ctx.fill();if(b.stroke){ctx.lineWidth=2;ctx.strokeStyle=b.stroke;ctx.stroke();}}
+      ctx.textBaseline='top';for(const l of lines){ctx.font=font(l.size,l.weight);ctx.fillStyle=l.color;ctx.fillText(l.s,l.x,l.y);}
+      return c;
+    }
+    function prepare(text){
+      clear();
+      const id=epoch;data=take(text);const snap=data, l=labels[snap.lang]??labels.en;
+      panel.querySelector('summary').textContent=l[0];save.textContent=l[1];post.textContent=t('share.button');status.textContent=l[2];panel.hidden=false;
+      const make=()=>{
+        if(id!==epoch)return;
+        try{paint(snap).toBlob(blob=>{
+          if(id!==epoch)return;if(!blob){status.textContent=l[3];return;}
+          try{
+            let file=null;try{if(typeof File==='function')file=new File([blob],'johba-result.png',{type:'image/png'});}catch{}
+            const href=URL.createObjectURL(blob);prepared={href,file};save.href=href;save.hidden=false;status.textContent='';
+          }catch{status.textContent=l[3];}
+        },'image/png');}catch{status.textContent=l[3];}
+      };
+      if(document.fonts?.status==='loading')document.fonts.ready.then(make,make);else make();
+    }
+    function nativeText(text){return text.split(GAME_PUBLIC_URL).join('').trim();}
+    function share(){
+      if(!data||busy)return;
+      if(!prepared){panel.open=true;return;}
+      const file=prepared.file,payload={files:file?[file]:[],text:nativeText(data.text),url:GAME_PUBLIC_URL};
+      let supported=false;
+      try{supported=!!file&&typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true&&navigator.canShare(payload)===true;}catch{}
+      if(!supported){panel.open=true;save.click();window.openGameShareX(data.text);return;}
+      const id=epoch;busy=true;
+      const done=err=>{if(id!==epoch)return;busy=false;if(err&&err.name!=='AbortError')panel.open=true;};
+      try{Promise.resolve(navigator.share(payload)).then(()=>done(),done);}catch(err){done(err);}
+    }
+    post.addEventListener('click',()=>{if(data)window.openGameShareX(data.text);});
+    return {prepare,clear,share};
+  })();
+  document.getElementById('btnShare2').addEventListener('click', raceImage.share);
 
   document.getElementById('btnRetrySame').addEventListener('click', () => {
     const snap = lastRaceSetup;
