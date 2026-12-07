@@ -35,6 +35,8 @@ jobs:
       - run: node tools/sim-harness.mjs 10 random 1 random
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium webkit
+      - run: node tests/play-start-recovery-browser.cjs
+      - run: BROWSER_ENGINE=webkit node tests/play-start-recovery-browser.cjs
       - run: npm run test:browser
       - name: Save anonymous actual-game capture
         if: always()
