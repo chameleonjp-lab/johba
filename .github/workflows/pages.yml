@@ -37,6 +37,8 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: node tests/play-start-recovery-browser.cjs
       - run: BROWSER_ENGINE=webkit node tests/play-start-recovery-browser.cjs
+      - run: node tests/play-start-ui-browser.cjs
+      - run: BROWSER_ENGINE=webkit node tests/play-start-ui-browser.cjs
       - run: npm run test:browser
       - name: Save anonymous actual-game capture
         if: always()
