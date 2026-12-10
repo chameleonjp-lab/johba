@@ -112,6 +112,9 @@ async function main() {
     assert.deepEqual(await backup(first), [], 'lottery is not a play');
     await first.click('#btnGoGate');
     await first.locator('#screenGate').waitFor({ state: 'visible' });
+    await first.locator('#screenGate').evaluate(gate => {
+      for (let i = 0; i < 3; ++i) gate.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    });
     assert.deepEqual(await backup(first), [], 'closed starting gate is not a play');
     await first.locator('#hud').waitFor({ state: 'visible', timeout: 15000 });
     const [row] = await until(() => backup(first), rows => rows.length === 1);
