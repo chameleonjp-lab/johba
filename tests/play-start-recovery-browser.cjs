@@ -26,7 +26,7 @@ async function main(){
    window.calls=[];window.confirmed=[];window.loads=0;window.events={timers:0};window.backupRetryCallbacks=[];
    window.handoff=createFixture({
     get localStorage(){if(window.denied)throw new DOMException('fixture denies storage','SecurityError');return window.localStorage;},
-    indexedDB:{open(...args){
+    indexedDB:window.noBackupAPI?undefined:{open(...args){
       if(args[0]===${JSON.stringify(dbName)}&&window.failBackupScan>0){
         window.backupReadRefusals=(window.backupReadRefusals||0)+1;
         throw new DOMException("fixture temporarily blocks a backup read","InvalidStateError");
@@ -80,6 +80,7 @@ async function main(){
    window.modern=p.has('modern');
    window.flaky=p.has('flaky');
    window.pauseImport=p.has('pauseImport');
+   window.noBackupAPI=p.has('noBackupAPI');
    window.captureReadTimers=p.has('failBackupScan');
    window.failBackupScan=window.captureReadTimers?1:0;
    window.blockProbe=p.has('blockProbe');
@@ -97,6 +98,15 @@ async function main(){
   const empty=await open('denied');
   assert.deepEqual(await empty.evaluate(()=>({calls,loads})),{calls:[],loads:0});
   await empty.close();
+
+  const localOnly=await open('noBackupAPI');
+  assert.deepEqual(await localOnly.evaluate(()=>({loads,calls})),{loads:0,calls:[]});
+  const localOnlyID='93f1e99b-1546-4a6f-8870-001123456792';
+  await localOnly.evaluate(async id=>{handoff.record(id);await handoff.flush();},localOnlyID);
+  assert.deepEqual(await localOnly.evaluate(()=>confirmed),
+    [{slug:'johba',options:{id:localOnlyID,mode:'default',startedAt:begin}}]);
+  assert.equal(await localOnly.evaluate(id=>localStorage.getItem('johba:play-start-handoff:v1:'+id),localOnlyID),null);
+  await localOnly.close();
 
   const readId='93f1e99b-1546-4a6f-8870-001123456797';
   const beforeRead=await open('denied&offline');
