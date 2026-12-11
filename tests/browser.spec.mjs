@@ -42,7 +42,16 @@ for(const lang of langs)test(`${lang}: home, race conditions, actual simulated r
  await page.evaluate(()=>testGame.completeCurrentRace());await expect(page.locator('#screenCeremony')).toBeVisible();await page.locator('#btnCeremonyNext').click();await expect(page.locator('#screenResult')).toBeVisible();
  await expect.poll(()=>s.submissions.length).toBe(1);expect(s.submissions[0].p_display_name).toBe('騎手');
  await expect(page.locator('.rank-row')).toHaveCount(2);await expect(page.locator('.rank-name').first()).toHaveText('<b>Rider</b>');expect(await page.locator('.rank-name b').count()).toBe(0);
- await expect(page.locator('.rank-score').first()).toContainText('1000');expect(s.reads[0].p_limit).toBe(30);await page.locator('#btnShare2').click();await page.locator('#commonShareCopy').click();expect((await page.evaluate(()=>window.copied.at(-1)))).toContain('https://chameleonjp-lab.github.io/johba/');
+ await expect(page.locator('.rank-score').first()).toContainText('1000');expect(s.reads[0].p_limit).toBe(30);await page.evaluate(()=>Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));
+ await page.locator('#btnShare2').click();
+ const shareDialog=page.locator('#commonShareFallback');
+ if(!await shareDialog.isVisible()){
+   await expect(page.locator('#raceImageOptions')).toHaveJSProperty('open',true);
+   await page.locator('#raceImagePost').click();
+ }
+ await expect(shareDialog).toBeVisible();
+ await page.locator('#commonShareCopy').click();
+ expect((await page.evaluate(()=>window.copied.at(-1)))).toContain('https://chameleonjp-lab.github.io/johba/');
  await expect(page.locator('#btnShare2')).toHaveCSS('background-color','rgb(0, 0, 0)');await expect(page.locator('#btnShare2')).toHaveCSS('color','rgb(255, 255, 255)');
  for(const size of [{width:320,height:568},{width:844,height:390},{width:390,height:320}]){await page.setViewportSize(size);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
  expect(s.errors).toEqual([]);
