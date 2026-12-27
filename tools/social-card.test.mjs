@@ -4,15 +4,17 @@ import {readFileSync,existsSync,mkdtempSync,mkdirSync,copyFileSync,readdirSync} 
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {loadI18n} from './test-i18n-helper.mjs';
+import {bindI18n} from './test-i18n-helper.mjs';
+import './test-i18n-helper.test.mjs';
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const url='https://chameleonjp-lab.github.io/johba/';
 const tags='#ジョーバ #ゲーム制作';
 // X weights URL entities as 23; Latin/general punctuation ranges as one, other codepoints as two.
 function weight(value){return [...value.replace(/https?:\/\/[^\s]+/gu,'a'.repeat(23))].reduce((sum,char)=>{const n=char.codePointAt(0);return sum+((n<=0x10ff||(n>=0x2000&&n<=0x200d)||(n>=0x2010&&n<=0x201f)||(n>=0x2032&&n<=0x2037))?1:2)},0);}
 test('15 languages retain official URL, truthful values, and exactly two final tags within 280 X weight',()=>{
- for(const lang of loadI18n(html).languages){
-  const i=loadI18n(html,lang);
+ const load=bindI18n(html);
+ for(const lang of load().languages){
+  const i=load(lang);
   for(const key of ['share.home','share.result']){
    const text=i.t(key,{url,distance:3200,rank:12,score:100000000});
    assert.ok(text.endsWith('\n'+tags),lang+' '+key+' official tag suffix');
